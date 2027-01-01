@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import logging
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -54,29 +55,69 @@ def _normalize_lang(val: Any) -> str:
 
 
 def _extract_hf_audio(audio_obj: Any) -> tuple[np.ndarray, int]:
-    """Extract (array, sampling_rate) from Hugging Face Audio dict."""
+    """Extract (array, sampling_rate) from decoded or raw-bytes Hugging Face Audio dicts."""
     if not isinstance(audio_obj, dict):
         raise ValueError(
-            "Expected Hugging Face audio dict with 'array' and 'sampling_rate' "
+            "Expected Hugging Face audio dict with 'array'/'sampling_rate' or 'bytes' "
             "(note: datasets>=4.0 uses AudioDecoder; keep datasets<4.0)."
         )
-    if "array" not in audio_obj or "sampling_rate" not in audio_obj:
-        raise ValueError("Hugging Face audio dict missing 'array' or 'sampling_rate'.")
-    return np.asarray(audio_obj["array"], dtype=np.float32), int(audio_obj["sampling_rate"])
+    if "array" in audio_obj and "sampling_rate" in audio_obj:
+        return np.asarray(audio_obj["array"], dtype=np.float32), int(audio_obj["sampling_rate"])
+    if audio_obj.get("bytes"):
+        wav, sr = sf.read(io.BytesIO(audio_obj["bytes"]), dtype="float32")
+        return np.asarray(wav, dtype=np.float32), int(sr)
+    if audio_obj.get("path") and Path(str(audio_obj["path"])).is_file():
+        wav, sr = sf.read(str(audio_obj["path"]), dtype="float32")
+        return np.asarray(wav, dtype=np.float32), int(sr)
+    raise ValueError("Hugging Face audio dict missing usable 'array', 'bytes', or 'path'.")
 
 
 def _iter_rural_women(src: SourceConfig, cache_dir: Path) -> Iterator[RawSample]:
     from datasets import load_dataset
+    from huggingface_hub import HfApi, hf_hub_download
 
     allowed_langs = {_normalize_lang(lang_code) for lang_code in src.languages}
     emitted = 0
+    api = HfApi()
+    repo_files = api.list_repo_files(src.repo_id, repo_type="dataset")
 
     for split_name in src.splits:
         if split_name == "train_synthetic":
             logger.warning("Skipping 'train_synthetic' split by design (real speech only for TTS).")
             continue
-        logger.info("Loading %s split='%s' ...", src.repo_id, split_name)
-        ds = load_dataset(src.repo_id, split=split_name, cache_dir=str(cache_dir / "datasets"))
+
+        # Download ONLY the parquet shards for this exact split so `load_dataset` never
+        # triggers downloading the 34 GB `train_synthetic` shards.
+        prefix = f"data/{split_name}-"
+        split_files = sorted(
+            f for f in repo_files if f.startswith(prefix) and f.endswith(".parquet")
+        )
+        if not split_files:
+            raise FileNotFoundError(
+                f"No parquet shards found for split '{split_name}' in {src.repo_id}."
+            )
+
+        logger.info(
+            "Downloading %d shard(s) for %s split='%s' (skipping train_synthetic) ...",
+            len(split_files),
+            src.repo_id,
+            split_name,
+        )
+        local_shards = [
+            hf_hub_download(
+                repo_id=src.repo_id,
+                filename=remote_file,
+                repo_type="dataset",
+                cache_dir=str(cache_dir),
+            )
+            for remote_file in split_files
+        ]
+        ds = load_dataset(
+            "parquet",
+            data_files={split_name: local_shards},
+            split=split_name,
+            cache_dir=str(cache_dir / "datasets"),
+        )
 
         for row in ds:
             if src.max_samples > 0 and emitted >= src.max_samples:
