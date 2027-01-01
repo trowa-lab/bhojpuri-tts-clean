@@ -74,7 +74,7 @@ def _extract_hf_audio(audio_obj: Any) -> tuple[np.ndarray, int]:
 
 def _iter_rural_women(src: SourceConfig, cache_dir: Path) -> Iterator[RawSample]:
     from datasets import load_dataset
-    from huggingface_hub import HfApi, hf_hub_download
+    from huggingface_hub import HfApi
 
     allowed_langs = {_normalize_lang(lang_code) for lang_code in src.languages}
     emitted = 0
@@ -86,8 +86,8 @@ def _iter_rural_women(src: SourceConfig, cache_dir: Path) -> Iterator[RawSample]
             logger.warning("Skipping 'train_synthetic' split by design (real speech only for TTS).")
             continue
 
-        # Download ONLY the parquet shards for this exact split so `load_dataset` never
-        # triggers downloading the 34 GB `train_synthetic` shards.
+        # Stream ONLY the parquet URLs for this exact split so `load_dataset` never
+        # downloads the 34 GB `train_synthetic` shards or fills local disk cache.
         prefix = f"data/{split_name}-"
         split_files = sorted(
             f for f in repo_files if f.startswith(prefix) and f.endswith(".parquet")
@@ -97,25 +97,21 @@ def _iter_rural_women(src: SourceConfig, cache_dir: Path) -> Iterator[RawSample]
                 f"No parquet shards found for split '{split_name}' in {src.repo_id}."
             )
 
+        shard_urls = [
+            f"https://huggingface.co/datasets/{src.repo_id}/resolve/main/{remote_file}"
+            for remote_file in split_files
+        ]
         logger.info(
-            "Downloading %d shard(s) for %s split='%s' (skipping train_synthetic) ...",
-            len(split_files),
+            "Streaming %d shard(s) for %s split='%s' (skipping train_synthetic) ...",
+            len(shard_urls),
             src.repo_id,
             split_name,
         )
-        local_shards = [
-            hf_hub_download(
-                repo_id=src.repo_id,
-                filename=remote_file,
-                repo_type="dataset",
-                cache_dir=str(cache_dir),
-            )
-            for remote_file in split_files
-        ]
         ds = load_dataset(
             "parquet",
-            data_files={split_name: local_shards},
+            data_files={split_name: shard_urls},
             split=split_name,
+            streaming=True,
             cache_dir=str(cache_dir / "datasets"),
         )
 
