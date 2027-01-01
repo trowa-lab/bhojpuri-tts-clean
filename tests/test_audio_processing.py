@@ -102,3 +102,25 @@ def test_process_audio_clip_accepts_clean_and_rejects_bad():
     # Reject short clip after trim
     short = _make_clean_speech_like_signal(sr=16000, duration_sec=1.2)
     assert process_audio_clip(short, 16000, cfg).reason == "audio_duration_out_of_range"
+
+
+def test_process_audio_clip_clips_input_before_dnsmos():
+    class StrictDnsmos:
+        def run(self, wav, sr):
+            assert sr == 16000
+            assert float(np.max(np.abs(wav))) <= 1.0
+            return {"ovrl_mos": 3.5}
+
+    cfg = AudioConfig(
+        target_sr=24000,
+        min_duration_sec=2.0,
+        max_duration_sec=12.0,
+        min_snr_db=10.0,
+        max_clip_ratio=1.0,
+        min_dnsmos_ovrl=3.0,
+    )
+    # Slightly exceed [-1, 1] to verify clipping guard before calling DNSMOS.
+    sig = _make_clean_speech_like_signal(sr=16000, duration_sec=4.0) * 5.0
+    res = process_audio_clip(sig, 16000, cfg, dnsmos_scorer=StrictDnsmos())
+    assert res.passed is True
+    assert res.dnsmos_ovrl == 3.5

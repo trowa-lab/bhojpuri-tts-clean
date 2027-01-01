@@ -275,6 +275,8 @@ def process_audio_clip(
     dnsmos_ovrl: float | None = None
     if dnsmos_scorer is not None:
         wav_16k = resample_audio(wav, orig_sr, 16000)
+        # Polyphase resampling can slightly overshoot [-1, 1]; speechmos strictly asserts bounds.
+        wav_16k = np.clip(wav_16k, -1.0, 1.0).astype(np.float32)
         score = dnsmos_scorer.run(wav_16k, sr=16000)
         dnsmos_ovrl = float(score["ovrl_mos"])
         dnsmos_threshold = cfg.min_dnsmos_ovrl if min_dnsmos_ovrl is None else min_dnsmos_ovrl

@@ -96,13 +96,8 @@ sources:
   fleurs:
     enabled: true
     repo_id: "google/fleurs"
+    # Note: google/fleurs provides hi_in (Hindi anchor) but does NOT include bho_in.
     configs:
-      - name: "bho_in"
-        language: "bho"
-        splits:
-          - "train"
-          - "validation"
-          - "test"
       - name: "hi_in"
         language: "hi"
         splits:
