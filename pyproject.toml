@@ -1,0 +1,77 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bhojpuri-tts-clean"
+version = "0.1.0"
+description = "Production pipeline to curate, filter, standardize, and benchmark a multi-source real Bhojpuri TTS dataset for F5-TTS / IndicF5."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "trowa-lab" }]
+keywords = ["bhojpuri", "tts", "indic", "f5-tts", "indicf5", "dataset", "audio-cleaning"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=1.26.0",
+    "pandas>=2.2.0",
+    "pyyaml>=6.0.1",
+    "scipy>=1.13.0",
+    "soundfile>=0.12.1",
+    "tqdm>=4.66.0",
+]
+
+[project.optional-dependencies]
+audio = [
+    "librosa>=0.10.2",
+    "pyloudnorm>=0.1.1",
+]
+hf = [
+    "datasets>=3.0.0,<4.0.0",
+    "huggingface_hub>=0.26.0",
+    "pyarrow>=16.0.0",
+]
+dnsmos = [
+    "speechmos>=0.0.1",
+    "onnxruntime>=1.18.0",
+]
+benchmark = [
+    "torch>=2.3.0",
+    "torchaudio>=2.3.0",
+    "transformers>=4.46.0",
+    "jiwer>=3.0.0",
+]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.6.0",
+]
+all = [
+    "bhojpuri-tts-clean[audio,hf,dnsmos,benchmark]",
+]
+
+[project.scripts]
+bhojpuri-tts = "bhojpuri_tts.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --tb=short"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "B", "UP"]

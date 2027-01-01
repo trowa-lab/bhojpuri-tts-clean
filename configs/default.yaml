@@ -1,0 +1,114 @@
+# Default multi-source Bhojpuri TTS curation configuration (trowa-lab).
+# Override paths with CLI flags (--output-dir / --cache-dir) for Kaggle/Colab.
+
+project:
+  dataset_repo: "trowa-lab/bhojpuri-tts-real-clean"
+  seed: 42
+
+storage:
+  output_dir: "./outputs/bhojpuri_tts_clean"
+  cache_dir: "./outputs/hf_cache"
+  temp_dir: "./outputs/temp"
+
+audio:
+  target_sr: 24000
+  subtype: "PCM_16"
+  target_lufs: -23.0
+  peak_limit_dbfs: -1.0
+  trim_top_db: 30.0
+  pad_sec: 0.15
+  fade_ms: 5.0
+  min_duration_sec: 2.5
+  max_duration_sec: 12.0
+  min_rms: 0.005
+  max_clip_ratio: 0.005
+  min_snr_db: 15.0
+  use_dnsmos: false
+  min_dnsmos_ovrl: 3.1
+
+text:
+  min_words: 3
+  min_chars: 10
+  min_devanagari_ratio: 0.80
+  max_repetition_ratio: 0.50
+  max_consecutive_repeats: 1
+  reject_digits: false
+  normalize_punctuation: true
+
+splits:
+  # Hold out clean real Bhojpuri clips for benchmarking against stock IndicF5
+  eval_max_clips: 50
+  eval_preferred_sources:
+    - "rural_women_bhojpuri"
+  eval_preferred_splits:
+    - "benchmark"
+  # Keep a small Hindi anchor (~7% of final training clips) alongside Bhojpuri
+  hindi_ratio: 0.07
+  deduplicate_text: true
+  deduplicate_audio_hash: true
+
+# Upstream datasets. Toggle `enabled: true/false` per cloud run.
+sources:
+  rural_women_bhojpuri:
+    enabled: true
+    repo_id: "ai4bharat/Rural_Women_Bhojpuri"
+    splits:
+      - "train_real"
+      - "benchmark"
+    languages:
+      - "bho"
+      - "hi"
+    min_snr_db: 16.0
+    min_dnsmos_ovrl: 3.2
+    speaker_prefix: "rw"
+    license: "CC-BY-SA-4.0"
+
+  syspin:
+    enabled: true
+    # Set either a Hugging Face repo_id (if using a mirror) or a local directory
+    # containing audio + metadata.csv (columns: audio/path, text, speaker_id, language).
+    repo_id: ""
+    local_dir: ""
+    splits:
+      - "train"
+    languages:
+      - "bho"
+    min_snr_db: 20.0
+    min_dnsmos_ovrl: 3.4
+    speaker_prefix: "syspin"
+    license: "CC-BY-4.0"
+
+  vaani:
+    enabled: true
+    repo_id: "ARTPARK-IISc/Vaani-transcription-part"
+    hf_config: "Bhojpuri"
+    splits:
+      - "train"
+    languages:
+      - "bho"
+    # Field-recorded speech: enforce stricter clarity filtering
+    min_snr_db: 18.0
+    min_dnsmos_ovrl: 3.3
+    speaker_prefix: "vaani"
+    license: "CC-BY-4.0"
+    max_samples: 0  # 0 = unlimited; set e.g. 5000 for faster cloud smoke tests
+
+  fleurs:
+    enabled: true
+    repo_id: "google/fleurs"
+    configs:
+      - name: "bho_in"
+        language: "bho"
+        splits:
+          - "train"
+          - "validation"
+          - "test"
+      - name: "hi_in"
+        language: "hi"
+        splits:
+          - "train"
+    min_snr_db: 18.0
+    min_dnsmos_ovrl: 3.3
+    speaker_prefix: "fleurs"
+    license: "CC-BY-4.0"
+    max_samples: 0
