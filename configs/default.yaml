@@ -18,20 +18,22 @@ audio:
   trim_top_db: 30.0
   pad_sec: 0.15
   fade_ms: 5.0
-  min_duration_sec: 2.5
-  max_duration_sec: 12.0
-  min_rms: 0.005
+  min_duration_sec: 1.8
+  max_duration_sec: 15.0
+  min_rms: 0.004
   max_clip_ratio: 0.005
-  min_snr_db: 15.0
+  min_snr_db: 12.0
   use_dnsmos: false
-  min_dnsmos_ovrl: 3.1
+  min_dnsmos_ovrl: 2.6
 
 text:
   min_words: 3
   min_chars: 10
   min_devanagari_ratio: 0.80
-  max_repetition_ratio: 0.50
-  max_consecutive_repeats: 1
+  max_repetition_ratio: 0.60
+  # Allow natural 2x Bhojpuri reduplications ('धीरे धीरे', 'अलग अलग') while
+  # still rejecting 3+ stumbles/loops ('जीरो जीरो जीरो').
+  max_consecutive_repeats: 2
   reject_digits: false
   normalize_punctuation: true
 
@@ -58,8 +60,8 @@ sources:
     languages:
       - "bho"
       - "hi"
-    min_snr_db: 16.0
-    min_dnsmos_ovrl: 3.2
+    min_snr_db: 12.0
+    min_dnsmos_ovrl: 2.6
     speaker_prefix: "rw"
     license: "CC-BY-SA-4.0"
 
@@ -86,9 +88,9 @@ sources:
       - "train"
     languages:
       - "bho"
-    # Field-recorded speech: enforce stricter clarity filtering
-    min_snr_db: 18.0
-    min_dnsmos_ovrl: 3.3
+    # Field-recorded speech: keep balanced clarity filtering without over-dropping real voices
+    min_snr_db: 14.0
+    min_dnsmos_ovrl: 2.7
     speaker_prefix: "vaani"
     license: "CC-BY-4.0"
     max_samples: 0  # 0 = unlimited; set e.g. 5000 for faster cloud smoke tests
