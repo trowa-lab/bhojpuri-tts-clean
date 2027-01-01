@@ -14,6 +14,7 @@ from tqdm import tqdm
 
 from bhojpuri_tts.audio_processing import load_dnsmos_scorer, process_audio_clip
 from bhojpuri_tts.config import PipelineConfig
+from bhojpuri_tts.hf_publish import publish_artifacts_to_hub, write_dataset_card
 from bhojpuri_tts.sources import iter_source_samples
 from bhojpuri_tts.splits import build_train_eval_splits, deduplicate_records
 from bhojpuri_tts.text_cleaning import clean_and_validate_text
@@ -52,7 +53,12 @@ def configure_runtime_storage(cfg: PipelineConfig) -> None:
     os.environ["TMP"] = str(cfg.storage.temp_dir)
 
 
-def run_pipeline(cfg: PipelineConfig, *, push_to_hub: str = "") -> dict[str, Any]:
+def run_pipeline(
+    cfg: PipelineConfig,
+    *,
+    push_to_hub: str = "",
+    private_repo: bool = False,
+) -> dict[str, Any]:
     """Execute the full multi-source Bhojpuri TTS curation pipeline."""
     cfg.validate()
     configure_runtime_storage(cfg)
@@ -184,9 +190,18 @@ def run_pipeline(cfg: PipelineConfig, *, push_to_hub: str = "") -> dict[str, Any
     (meta_dir / "summary.json").write_text(
         json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
     )
+    target_repo = push_to_hub or cfg.project.dataset_repo
+    write_dataset_card(meta_dir, summary, target_repo)
 
     if total_train > 0 or len(eval_df) > 0:
-        _export_hf_parquet(train_df, eval_df, cfg, push_to_hub=push_to_hub)
+        _export_hf_parquet(
+            train_df,
+            eval_df,
+            cfg,
+            summary=summary,
+            push_to_hub=push_to_hub,
+            private_repo=private_repo,
+        )
 
     return summary
 
@@ -196,7 +211,9 @@ def _export_hf_parquet(
     eval_df: pd.DataFrame,
     cfg: PipelineConfig,
     *,
+    summary: dict[str, Any],
     push_to_hub: str = "",
+    private_repo: bool = False,
 ) -> None:
     try:
         from datasets import Audio, Dataset, DatasetDict
@@ -222,8 +239,14 @@ def _export_hf_parquet(
 
     if push_to_hub and splits_dict:
         dd = DatasetDict(splits_dict)
-        logger.info("Pushing dataset to Hugging Face Hub: %s", push_to_hub)
-        dd.push_to_hub(push_to_hub, private=False)
+        logger.info("Pushing dataset splits to Hugging Face Hub: %s", push_to_hub)
+        dd.push_to_hub(push_to_hub, private=private_repo)
+        publish_artifacts_to_hub(
+            push_to_hub,
+            cfg.storage.output_dir,
+            summary,
+            private=private_repo,
+        )
 
 
 def verify_dataset_output(output_dir: Path, expected_sr: int = 24000) -> dict[str, Any]:

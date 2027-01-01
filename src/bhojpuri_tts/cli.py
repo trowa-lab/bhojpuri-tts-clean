@@ -42,6 +42,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Enable neural DNSMOS filtering.",
     )
     p_build.add_argument("--push-to-hub", default="", help="Optional HF dataset repo ID to push.")
+    p_build.add_argument(
+        "--private",
+        action="store_true",
+        help="Create/push the Hugging Face dataset repo as private.",
+    )
 
     # `verify`
     p_verify = subparsers.add_parser("verify", help="Verify generated dataset outputs.")
@@ -77,7 +82,11 @@ def main(argv: list[str] | None = None) -> int:
             cfg.splits.hindi_ratio = args.hindi_ratio
         if args.use_dnsmos:
             cfg.audio.use_dnsmos = True
-        summary = run_pipeline(cfg, push_to_hub=args.push_to_hub)
+        summary = run_pipeline(
+            cfg,
+            push_to_hub=args.push_to_hub,
+            private_repo=args.private,
+        )
         print(json.dumps(summary, indent=2, ensure_ascii=False))
         return 0 if not summary.get("failed_sources") else 1
 

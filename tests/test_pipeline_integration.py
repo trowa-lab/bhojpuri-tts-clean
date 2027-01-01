@@ -106,6 +106,7 @@ def test_full_pipeline_end_to_end(tmp_path: Path, monkeypatch):
     assert summary["train_clips"] == 1
     assert summary["rejections"]["text_consecutive_repeat"] == 1
     assert summary["rejections"]["audio_too_quiet"] == 1
+    assert (out_dir / "DATASET_CARD.md").is_file()
 
     verify = verify_dataset_output(out_dir, expected_sr=24000)
     assert verify["ok"] is True
