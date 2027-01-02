@@ -85,3 +85,33 @@ def test_clean_and_validate_text_rejects_bad_cases():
         clean_and_validate_text("हमरा पास 500 रुपिया बा", strict_cfg).reason
         == "text_contains_digits"
     )
+
+
+def test_vaani_annotation_tags_glosses_and_rejections():
+    cfg = TextConfig()
+
+    # Clean utterance with {gloss}, [inhaling], and <pause> should PASS cleanly with tags removed
+    raw_ok = (
+        "एगो बाइक {bike} बा ऑरेंज {orange} [inhaling] "
+        "और सफ़ेद रंग में <pause> घेरल बा।"
+    )
+    res = clean_and_validate_text(raw_ok, cfg)
+    assert res.passed is True
+    assert "{" not in res.text and "}" not in res.text
+    assert "[" not in res.text and "<" not in res.text
+    assert "bike" not in res.text and "orange" not in res.text
+    assert res.devanagari_ratio == 1.0
+
+    # Noisy event tags should be rejected
+    raw_noisy = "नीचे गिरल बा <static_noise> एगो पानी के बोतल </static_noise>"
+    assert clean_and_validate_text(raw_noisy, cfg).reason == "text_noisy_event_tag"
+
+    raw_chatter = "पीछे एक दीवाल बा <people_talking> और कुछ लोग </people_talking>"
+    assert clean_and_validate_text(raw_chatter, cfg).reason == "text_noisy_event_tag"
+
+    raw_laugh = "ई एगो घर बा [laughter] सीरी बनल बा।"
+    assert clean_and_validate_text(raw_laugh, cfg).reason == "text_noisy_event_tag"
+
+    # Truncated utterances ending in `--` should be rejected
+    raw_cut = "एगो फैक्ट्री {factory} ह जेकरा में जे.सी.बी. {j.c.b.} चलता गिट्टी बालू --"
+    assert clean_and_validate_text(raw_cut, cfg).reason == "text_truncated"

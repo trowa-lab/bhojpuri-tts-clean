@@ -102,7 +102,7 @@ All credit for the original recordings belongs to the upstream dataset authors:
 3. **[ARTPARK-IISc/Vaani-transcription-part](https://huggingface.co/datasets/ARTPARK-IISc/Vaani-transcription-part)**
    (`CC-BY-4.0`) — Spontaneous regional speech corpus.
 4. **[google/fleurs](https://huggingface.co/datasets/google/fleurs)** (`CC-BY-4.0`) — Read speech
-   subsets (`bho_in` and small `hi_in` anchor).
+   subset (`hi_in` Hindi anchor).
 
 ## Dataset Statistics
 - **Train split:** {train_clips} clips ({train_minutes:.2f} minutes)

@@ -16,7 +16,19 @@ WORD_TOKEN_RE = re.compile(r"[\u0900-\u0963\u0966-\u096F\u0971-\u097F\w]+", re.U
 DIGIT_RE = re.compile(r"[0-9\u0966-\u096F]")
 ZERO_WIDTH_RE = re.compile(r"[\u200b\u200c\u200d\ufeff\u2060]")
 MULTI_SPACE_RE = re.compile(r"\s+")
-REPEATED_PUNCT_RE = re.compile(r"([.,?!।])\1+")
+# Inline corpus annotation tags (e.g. Vaani):
+# - Curly-brace glosses: `{bike}`, `{दीवार}`, `{j.c.b.}` (non-spoken annotator notes)
+# - XML event tags: `<pause>`, `<static_noise>`, `</static_noise>`
+# - Square-bracket tags: `[inhaling]`, `[breathing]`, `[laughter]`
+CURLY_GLOSS_RE = re.compile(r"\{[^}]*\}")
+XML_TAG_RE = re.compile(r"</?[a-zA-Z0-9_ -]+>")
+BRACKET_TAG_RE = re.compile(r"\[[^\]]*\]")
+NOISY_EVENT_TAG_RE = re.compile(
+    r"<\s*(?:people_talking|static_noise|noise|music|crying|screaming|coughing|babble)\s*>"
+    r"|\[\s*(?:laughter|laughing|crying|coughing|screaming|applause|singing)\s*\]",
+    re.IGNORECASE,
+)
+TRUNCATED_END_RE = re.compile(r"(?:--|\.\.\.|…)\s*$")
 
 
 @dataclass(slots=True)
@@ -31,6 +43,27 @@ class TextCheckResult:
     repetition_ratio: float = 0.0
 
 
+REPEATED_PUNCT_RE = re.compile(r"([.,?!।])\1+")
+
+
+def strip_annotation_tags(text: str) -> str:
+    """Remove non-spoken inline corpus annotations (`{gloss}`, `<tag>`, `[breath]`)."""
+    text = CURLY_GLOSS_RE.sub(" ", text)
+    text = XML_TAG_RE.sub(" ", text)
+    text = BRACKET_TAG_RE.sub(" ", text)
+    return text
+
+
+def has_noisy_event_tag(text: str) -> bool:
+    """Return True if raw transcript explicitly marks heavy noise/chatter/laughter."""
+    return bool(NOISY_EVENT_TAG_RE.search(text))
+
+
+def is_truncated_utterance(text: str) -> bool:
+    """Return True if transcript ends with cut-off markers like `--` or `...`."""
+    return bool(TRUNCATED_END_RE.search(text.strip()))
+
+
 def normalize_devanagari(text: str, *, normalize_punctuation: bool = True) -> str:
     """Normalize Unicode, zero-width chars, stray symbols, and whitespace."""
     if not text:
@@ -39,6 +72,7 @@ def normalize_devanagari(text: str, *, normalize_punctuation: bool = True) -> st
     # Normalize to NFC so combining marks and composed glyphs are consistent
     text = unicodedata.normalize("NFC", str(text))
     text = ZERO_WIDTH_RE.sub("", text)
+    text = strip_annotation_tags(text)
 
     # Unify quotes and pipe-as-danda
     text = text.replace("“", "").replace("”", "").replace('"', "")
@@ -114,7 +148,13 @@ def compute_repetition_ratio(tokens: list[str]) -> float:
 
 def clean_and_validate_text(raw_text: str, cfg: TextConfig) -> TextCheckResult:
     """Normalize a transcript and run all hygiene checks."""
-    text = normalize_devanagari(raw_text, normalize_punctuation=cfg.normalize_punctuation)
+    raw_str = str(raw_text or "")
+    if has_noisy_event_tag(raw_str):
+        return TextCheckResult(passed=False, text="", reason="text_noisy_event_tag")
+    if is_truncated_utterance(raw_str):
+        return TextCheckResult(passed=False, text="", reason="text_truncated")
+
+    text = normalize_devanagari(raw_str, normalize_punctuation=cfg.normalize_punctuation)
     if not text:
         return TextCheckResult(passed=False, text="", reason="text_empty")
 
