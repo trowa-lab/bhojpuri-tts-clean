@@ -42,11 +42,12 @@ OUTPUT_COLUMNS = [
 
 
 def configure_runtime_storage(cfg: PipelineConfig) -> None:
-    """Create output/cache/temp dirs and redirect HF + OS temp env vars."""
+    """Create output/cache/temp dirs and redirect HF cache + OS temp env vars."""
     for directory in (cfg.storage.output_dir, cfg.storage.cache_dir, cfg.storage.temp_dir):
         directory.mkdir(parents=True, exist_ok=True)
-    # Assign directly so pre-existing Colab/Kaggle/OS temp env vars don't override config.
-    os.environ["HF_HOME"] = str(cfg.storage.cache_dir)
+    # Redirect cache dirs without overwriting HF_HOME so tokens saved by
+    # `huggingface_hub.login()` (under ~/.cache/huggingface/token) remain discoverable.
+    os.environ["HF_HUB_CACHE"] = str(cfg.storage.cache_dir / "hub")
     os.environ["HF_DATASETS_CACHE"] = str(cfg.storage.cache_dir / "datasets")
     os.environ["TMPDIR"] = str(cfg.storage.temp_dir)
     os.environ["TEMP"] = str(cfg.storage.temp_dir)

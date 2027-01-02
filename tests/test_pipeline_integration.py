@@ -99,7 +99,13 @@ def test_full_pipeline_end_to_end(tmp_path: Path, monkeypatch):
         },
     )
 
+    monkeypatch.setenv("HF_HOME", str(tmp_path / "existing_hf_home"))
     summary = run_pipeline(cfg)
+    import os
+
+    assert os.environ["HF_HOME"] == str(tmp_path / "existing_hf_home")
+    assert os.environ["HF_HUB_CACHE"] == str(tmp_path / "cache" / "hub")
+    assert os.environ["HF_DATASETS_CACHE"] == str(tmp_path / "cache" / "datasets")
     assert summary["seen_total"] == 4
     assert summary["kept_before_dedup"] == 2
     assert summary["eval_clips"] == 1
